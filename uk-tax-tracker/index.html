@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UK Tax Day Tracker</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1f232c;
+    --border: #2a2f3a;
+    --text: #e8ecf1;
+    --muted: #8a93a3;
+    --accent: #4f8cff;
+    --good: #22c55e;
+    --warn: #f59e0b;
+    --bad: #ef4444;
+    --uk: #f59e0b;
+    --uk-work: #ef4444;
+    --out: #2a2f3a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 60px; }
+  .disclaimer { background: #2a1f12; border: 1px solid #6b4a1f; color: #f2c383; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 20px; }
+  .grid { display: grid; gap: 16px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .row { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .stat { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+  .stat small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 6px; }
+  .verdict { padding: 12px 14px; border-radius: 8px; font-weight: 600; font-size: 15px; }
+  .verdict.good { background: rgba(34,197,94,0.12); color: #7ee6a1; border: 1px solid rgba(34,197,94,0.35); }
+  .verdict.warn { background: rgba(245,158,11,0.12); color: #f2c383; border: 1px solid rgba(245,158,11,0.35); }
+  .verdict.bad  { background: rgba(239,68,68,0.12);  color: #f48a8a; border: 1px solid rgba(239,68,68,0.35); }
+  .thresholds { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 16px; margin-top: 12px; }
+  .thresholds .t { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+  .thresholds .t:last-child { border-bottom: 0; }
+  .thresholds .t .v { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .thresholds .t .v.good { color: var(--good); }
+  .thresholds .t .v.warn { color: var(--warn); }
+  .thresholds .t .v.bad  { color: var(--bad); }
+
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  select, input[type=number], input[type=text], button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 10px; font: inherit;
+  }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: white; }
+  button:hover { filter: brightness(1.1); }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); align-items: center; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; margin-right: 4px; border: 1px solid var(--border); }
+  .sw.out { background: var(--out); }
+  .sw.uk { background: var(--uk); }
+  .sw.uk-work { background: var(--uk-work); }
+
+  /* Settings */
+  details.settings { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; margin-bottom: 20px; }
+  details.settings > summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 6px 0; }
+  .settings-body { padding-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .settings-body { grid-template-columns: 1fr; } }
+  .field { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .field label { user-select: none; }
+  .field .hint { color: var(--muted); font-size: 12px; margin-left: 24px; display: block; margin-top: 2px; }
+  .field input[type=number] { width: 90px; }
+
+  /* Calendar */
+  .calendar { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .month { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .month h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  .dow { display: grid; grid-template-columns: repeat(7, 1fr); font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 4px; }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .day { aspect-ratio: 1/1; border-radius: 5px; border: 1px solid var(--border); background: var(--panel-2); display: flex; align-items: center; justify-content: center; font-size: 12px; cursor: pointer; position: relative; user-select: none; }
+  .day.empty { visibility: hidden; }
+  .day.out { background: var(--panel-2); }
+  .day.uk { background: var(--uk); color: #1a1200; border-color: #caa55b; }
+  .day.uk-work { background: var(--uk-work); color: #2a0606; border-color: #d66; }
+  .day.has-note::after { content: ""; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,0.8); }
+  .day.today { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .day:hover { filter: brightness(1.1); }
+
+  /* Modal */
+  .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .backdrop.show { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; width: min(420px, 94vw); padding: 18px; }
+  .modal h3 { margin: 0 0 10px; font-size: 16px; }
+  .modal .row2 { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .modal textarea { width: 100%; min-height: 80px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font: inherit; resize: vertical; }
+  .modal .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  .chip { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); cursor: pointer; font-size: 13px; }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+  footer { color: var(--muted); font-size: 12px; padding: 24px; text-align: center; border-top: 1px solid var(--border); margin-top: 40px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>UK Tax Day Tracker</h1>
+    <div class="sub">Statutory Residence Test — track UK days &amp; workdays against the thresholds that matter.</div>
+  </div>
+  <div class="toolbar">
+    <label for="taxYear" style="color:var(--muted); font-size:13px;">Tax year</label>
+    <select id="taxYear"></select>
+    <button id="resetYear" title="Clear all days for the selected tax year">Clear year</button>
+  </div>
+</header>
+
+<main>
+  <div class="disclaimer">
+    <strong>Not tax advice.</strong> This is an informational tool based on the UK Statutory Residence Test (SRT).
+    Consult a qualified tax adviser — especially for <em>split-year treatment</em> in the year you left the UK,
+    the "sufficient hours" conditions for the full-time-work-overseas test, and exceptional-circumstances day rules.
+  </div>
+
+  <div class="row" id="dashboard">
+    <div class="card">
+      <h2>UK presence days</h2>
+      <div class="stat"><span id="presenceDays">0</span><small id="presenceMax">/ 183</small></div>
+      <div id="presenceBar" style="margin-top:10px; height:6px; background:var(--panel-2); border-radius:4px; overflow:hidden;">
+        <div id="presenceBarFill" style="height:100%; width:0%; background:var(--accent); transition:width .2s;"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>UK workdays (&gt;3h)</h2>
+      <div class="stat"><span id="workDays">0</span><small>/ 40 (work tie)</small></div>
+      <div style="margin-top:10px; height:6px; background:var(--panel-2); border-radius:4px; overflow:hidden;">
+        <div id="workBarFill" style="height:100%; width:0%; background:var(--warn); transition:width .2s;"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>UK ties active</h2>
+      <div class="stat"><span id="tieCount">0</span><small>/ 5</small></div>
+      <div id="tiesBreakdown" style="margin-top:10px; font-size:13px; color:var(--muted);"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <h2>Verdict</h2>
+    <div id="verdict" class="verdict good">—</div>
+    <div class="thresholds" id="thresholds"></div>
+  </div>
+
+  <details class="settings" id="settings">
+    <summary>Settings — ties &amp; prior-year context</summary>
+    <div class="settings-body">
+      <div>
+        <div class="field"><input type="checkbox" id="leaver" checked><label for="leaver">I was UK tax resident in any of the prior 3 tax years ("leaver")</label></div>
+        <div class="field" style="margin-top:10px;"><input type="checkbox" id="tieFamily"><label for="tieFamily">Family tie (UK-resident spouse/partner or minor children)</label></div>
+        <div class="field" style="margin-top:6px;"><input type="checkbox" id="tieAccommodation"><label for="tieAccommodation">Accommodation tie (UK home available 91+ days, stayed &ge;1 night)</label></div>
+        <div class="field" style="margin-top:6px;"><input type="checkbox" id="tie90Day" checked><label for="tie90Day">90-day tie (&gt;90 UK days in either of the prior 2 tax years)</label></div>
+        <div class="field" style="margin-top:6px;"><input type="checkbox" id="tieCountry"><label for="tieCountry">Country tie (UK is the country you spent most midnights in) — leavers only</label></div>
+      </div>
+      <div>
+        <div style="font-size:13px; color:var(--muted); margin-bottom:6px;">Prior-year UK days (optional, for your own records)</div>
+        <div class="field"><label style="width:90px;" id="priorY1Label">Prior year 1</label><input type="number" id="priorY1" min="0" max="366" value="0"></div>
+        <div class="field" style="margin-top:6px;"><label style="width:90px;" id="priorY2Label">Prior year 2</label><input type="number" id="priorY2" min="0" max="366" value="0"></div>
+        <div class="hint" style="margin-top:8px;">Tip: the 90-day tie above is what actually matters for the SRT — these numbers are just a running log.</div>
+      </div>
+    </div>
+  </details>
+
+  <div class="toolbar" style="justify-content:space-between;">
+    <div class="legend">
+      <span><span class="sw out"></span> Out of UK</span>
+      <span><span class="sw uk"></span> UK (presence)</span>
+      <span><span class="sw uk-work"></span> UK workday (&gt;3h)</span>
+    </div>
+    <div style="color:var(--muted); font-size:13px;">Click a day to cycle. Right-click or long-press for notes.</div>
+  </div>
+
+  <div class="calendar" id="calendar"></div>
+</main>
+
+<div class="backdrop" id="dayModal">
+  <div class="modal">
+    <h3 id="modalDate">—</h3>
+    <div class="row2">
+      <div class="chip" data-type="out">Out of UK</div>
+      <div class="chip" data-type="uk">UK (presence)</div>
+      <div class="chip" data-type="uk-work">UK workday</div>
+    </div>
+    <label style="font-size:13px; color:var(--muted);">Note (optional)</label>
+    <textarea id="modalNote" placeholder="e.g. client meeting in London, family visit, transit…"></textarea>
+    <div class="actions">
+      <button id="modalDelete">Clear day</button>
+      <button class="primary" id="modalSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Your data is stored locally in this browser only. No server, no tracking. Export/backup by copying <code>localStorage</code> key <code>uktax.v1</code>.
+</footer>
+
+<script>
+/* ===== State ===== */
+const LS_KEY = "uktax.v1";
+const defaultState = {
+  days: {},                // { "YYYY-MM-DD": { type: "uk"|"uk-work", note: "" } }  — "out" is stored as absence
+  settings: {
+    leaver: true,
+    tieFamily: false,
+    tieAccommodation: false,
+    tie90Day: true,
+    tieCountry: false,
+    priorYears: {}         // { "2024-25": 120, ... }
+  },
+  selectedTaxYear: null    // set on init
+};
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return structuredClone(defaultState);
+    const parsed = JSON.parse(raw);
+    return { ...structuredClone(defaultState), ...parsed, settings: { ...defaultState.settings, ...(parsed.settings||{}) } };
+  } catch { return structuredClone(defaultState); }
+}
+function saveState() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+
+/* ===== Tax-year helpers ===== */
+// UK tax year runs 6 April Y to 5 April Y+1. Label as "Y-YY" (e.g. 2026-27).
+function taxYearForDate(d) {
+  const y = d.getFullYear();
+  const aprilSix = new Date(y, 3, 6); // month 3 = April
+  return d < aprilSix ? y - 1 : y;
+}
+function taxYearLabel(startY) { return `${startY}-${String((startY + 1) % 100).padStart(2, "0")}`; }
+function taxYearRange(startY) { return { start: new Date(startY, 3, 6), end: new Date(startY + 1, 3, 5) }; }
+function isoDate(d) { const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0"); return `${y}-${m}-${day}`; }
+function daysBetween(a, b) { return Math.round((b - a) / 86400000); }
+function addDays(d, n) { const c = new Date(d); c.setDate(c.getDate() + n); return c; }
+
+/* ===== Init ===== */
+const currentTY = taxYearForDate(new Date());
+if (!state.selectedTaxYear) state.selectedTaxYear = currentTY;
+
+// Populate tax-year dropdown: current ±4 years.
+const tySelect = document.getElementById("taxYear");
+for (let y = currentTY - 4; y <= currentTY + 4; y++) {
+  const opt = document.createElement("option");
+  opt.value = y; opt.textContent = taxYearLabel(y);
+  if (y === state.selectedTaxYear) opt.selected = true;
+  tySelect.appendChild(opt);
+}
+tySelect.addEventListener("change", e => { state.selectedTaxYear = parseInt(e.target.value, 10); saveState(); renderAll(); });
+
+// Hook settings inputs
+["leaver","tieFamily","tieAccommodation","tie90Day","tieCountry"].forEach(k => {
+  const el = document.getElementById(k);
+  el.checked = !!state.settings[k];
+  el.addEventListener("change", () => { state.settings[k] = el.checked; saveState(); renderAll(); });
+});
+
+function priorYearKeys(startY) {
+  return [taxYearLabel(startY - 1), taxYearLabel(startY - 2)];
+}
+function wirePriorYearInputs() {
+  const [k1, k2] = priorYearKeys(state.selectedTaxYear);
+  document.getElementById("priorY1Label").textContent = k1;
+  document.getElementById("priorY2Label").textContent = k2;
+  const p1 = document.getElementById("priorY1"), p2 = document.getElementById("priorY2");
+  p1.value = state.settings.priorYears[k1] || 0;
+  p2.value = state.settings.priorYears[k2] || 0;
+  p1.oninput = () => { state.settings.priorYears[k1] = parseInt(p1.value || "0", 10); saveState(); };
+  p2.oninput = () => { state.settings.priorYears[k2] = parseInt(p2.value || "0", 10); saveState(); };
+}
+
+document.getElementById("resetYear").addEventListener("click", () => {
+  if (!confirm(`Clear every day you've marked in ${taxYearLabel(state.selectedTaxYear)}? Notes in this year will be deleted too.`)) return;
+  const { start, end } = taxYearRange(state.selectedTaxYear);
+  for (const k of Object.keys(state.days)) {
+    const d = new Date(k);
+    if (d >= start && d <= end) delete state.days[k];
+  }
+  saveState(); renderAll();
+});
+
+/* ===== Counting & SRT ===== */
+function countDays(startY) {
+  const { start, end } = taxYearRange(startY);
+  let presence = 0, workdays = 0;
+  for (const [k, v] of Object.entries(state.days)) {
+    const d = new Date(k);
+    if (d < start || d > end) continue;
+    if (v.type === "uk" || v.type === "uk-work") presence++;
+    if (v.type === "uk-work") workdays++;
+  }
+  return { presence, workdays };
+}
+
+function computeTies(workdays) {
+  const s = state.settings;
+  const parts = [
+    { key: "family",        on: s.tieFamily,        label: "Family" },
+    { key: "accommodation", on: s.tieAccommodation, label: "Accommodation" },
+    { key: "work",          on: workdays >= 40,     label: "Work (auto: " + workdays + "/40 workdays)" },
+    { key: "90day",         on: s.tie90Day,         label: "90-day" },
+    { key: "country",       on: s.tieCountry && s.leaver, label: "Country (leavers only)" },
+  ];
+  return { count: parts.filter(p => p.on).length, parts };
+}
+
+// Returns threshold (number of ties that make you UK-resident) for a given presence, leaver status.
+// Returns null if auto-resident (>=183) or auto-non-resident (<16 leaver / <46 arriver).
+function tiesThresholdForResidence(presence, leaver) {
+  if (presence >= 183) return 0; // auto resident
+  if (leaver) {
+    if (presence < 16) return Infinity;
+    if (presence <= 45)  return 4;
+    if (presence <= 90)  return 3;
+    if (presence <= 120) return 2;
+    return 1; // 121-182
+  } else {
+    if (presence < 46) return Infinity;
+    if (presence <= 90)  return 4;
+    if (presence <= 120) return 3;
+    if (presence <= 182) return 2;
+    return 1;
+  }
+}
+
+function computeVerdict(presence, workdays, ties) {
+  const leaver = !!state.settings.leaver;
+
+  if (presence >= 183) {
+    return { level: "bad", text: "UK resident (automatic: ≥183 UK days)", detail: "The 183-day automatic UK test trumps everything else." };
+  }
+  if (leaver && presence < 16) {
+    return { level: "good", text: "Non-resident (automatic: <16 UK days, leaver)", detail: "Simplest route — you can't be caught by ties at this count." };
+  }
+  if (!leaver && presence < 46) {
+    return { level: "good", text: "Non-resident (automatic: <46 UK days, arriver)", detail: "You weren't UK resident in the last 3 tax years and you're below 46 days." };
+  }
+  if (presence < 91 && workdays < 31) {
+    return {
+      level: "good",
+      text: "Likely non-resident via full-time work overseas*",
+      detail: "This route assumes you also meet the 'sufficient hours overseas' (≈35h/week average) and 'no significant break' (>30 days) conditions. Verify those with an adviser."
+    };
+  }
+
+  const threshold = tiesThresholdForResidence(presence, leaver);
+  if (ties.count >= threshold) {
+    return {
+      level: "bad",
+      text: `UK resident via ties (${ties.count} ties, ${threshold} would catch you at ${presence} days)`,
+      detail: "You've crossed the sufficient-ties threshold for your day count. Consider cutting UK days or UK ties."
+    };
+  }
+  return {
+    level: "warn",
+    text: `Non-resident via ties (${ties.count} ties vs ${threshold} needed to catch you)`,
+    detail: `At ${presence} UK days, you'd become UK resident if you had ${threshold}+ ties. You currently have ${ties.count}.`
+  };
+}
+
+function computeThresholds(presence, workdays, ties) {
+  const leaver = !!state.settings.leaver;
+  const rows = [];
+  const remain = (t, v) => Math.max(0, t - v);
+  const level = (rem, total) => rem === 0 ? "bad" : (rem <= Math.max(3, total * 0.1) ? "warn" : "good");
+
+  if (leaver) {
+    const r = remain(15, presence);
+    rows.push({ label: "Auto non-resident cap (<16 UK days)", value: `${presence} / 15`, remaining: r, lvl: level(r, 15) });
+  } else {
+    const r = remain(45, presence);
+    rows.push({ label: "Auto non-resident cap (<46 UK days)", value: `${presence} / 45`, remaining: r, lvl: level(r, 45) });
+  }
+
+  const rw30 = remain(30, workdays);
+  rows.push({ label: "Full-time-work-overseas workdays cap (<31)", value: `${workdays} / 30`, remaining: rw30, lvl: level(rw30, 30) });
+
+  const rw40 = remain(39, workdays);
+  rows.push({ label: "Work-tie trigger (40 UK workdays)", value: `${workdays} / 39`, remaining: rw40, lvl: workdays >= 40 ? "bad" : level(rw40, 39) });
+
+  const rp90 = remain(90, presence);
+  rows.push({ label: "Full-time-work-overseas presence cap (<91)", value: `${presence} / 90`, remaining: rp90, lvl: level(rp90, 90) });
+
+  // Find the smallest day count at which current ties would make them UK resident.
+  // Bracket starts (first day of each bracket) and the ties-count that catches you in that bracket.
+  const brackets = leaver
+    ? [{ start: 16, needs: 4 }, { start: 46, needs: 3 }, { start: 91, needs: 2 }, { start: 121, needs: 1 }]
+    : [{ start: 46, needs: 4 }, { start: 91, needs: 3 }, { start: 121, needs: 2 }];
+  let catchAt = null;
+  for (const b of brackets) {
+    if (ties.count >= b.needs) { catchAt = Math.max(b.start, presence); break; }
+  }
+  if (catchAt === null && ties.count >= 1) catchAt = 183; // no bracket catches them; only auto-UK will.
+  if (catchAt !== null) {
+    const safeCap = catchAt - 1;
+    const rem = remain(safeCap, presence);
+    const alreadyCaught = presence >= catchAt;
+    rows.push({
+      label: `Days until you become UK resident (at ${ties.count} tie${ties.count === 1 ? "" : "s"})`,
+      value: `${presence} / ${safeCap}`,
+      remaining: rem,
+      lvl: alreadyCaught ? "bad" : level(rem, safeCap)
+    });
+  }
+
+  rows.push({ label: "Auto UK resident (≥183)", value: `${presence} / 182`, remaining: remain(182, presence), lvl: level(remain(182, presence), 182) });
+  return rows;
+}
+
+/* ===== Rendering ===== */
+const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DOW_SHORT   = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
+function renderCalendar() {
+  const { start, end } = taxYearRange(state.selectedTaxYear);
+  const cal = document.getElementById("calendar");
+  cal.innerHTML = "";
+
+  // Render each month that intersects the tax year (April–December of startY, January–April of startY+1).
+  const months = [];
+  let cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+  const lastMonth = new Date(end.getFullYear(), end.getMonth(), 1);
+  while (cursor <= lastMonth) {
+    months.push(new Date(cursor));
+    cursor.setMonth(cursor.getMonth() + 1);
+  }
+
+  const today = isoDate(new Date());
+
+  for (const m of months) {
+    const monthEl = document.createElement("div");
+    monthEl.className = "month";
+    const title = document.createElement("h3");
+    title.textContent = `${MONTH_NAMES[m.getMonth()]} ${m.getFullYear()}`;
+    monthEl.appendChild(title);
+
+    const dow = document.createElement("div");
+    dow.className = "dow";
+    for (const d of DOW_SHORT) { const s = document.createElement("span"); s.textContent = d; dow.appendChild(s); }
+    monthEl.appendChild(dow);
+
+    const grid = document.createElement("div");
+    grid.className = "days";
+
+    const firstDay = new Date(m.getFullYear(), m.getMonth(), 1);
+    const lastDay  = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+    // Monday=0 offset
+    const firstDow = (firstDay.getDay() + 6) % 7;
+    for (let i = 0; i < firstDow; i++) {
+      const e = document.createElement("div"); e.className = "day empty"; grid.appendChild(e);
+    }
+
+    for (let day = 1; day <= lastDay.getDate(); day++) {
+      const d = new Date(m.getFullYear(), m.getMonth(), day);
+      const iso = isoDate(d);
+      const inRange = d >= start && d <= end;
+      const cell = document.createElement("div");
+      cell.className = "day";
+      if (!inRange) {
+        cell.classList.add("empty");
+        grid.appendChild(cell);
+        continue;
+      }
+      cell.dataset.iso = iso;
+      cell.textContent = day;
+      const rec = state.days[iso];
+      if (rec) {
+        cell.classList.add(rec.type);
+        if (rec.note) cell.classList.add("has-note");
+        if (rec.note) cell.title = rec.note;
+      } else {
+        cell.classList.add("out");
+      }
+      if (iso === today) cell.classList.add("today");
+
+      cell.addEventListener("click", () => cycleDay(iso));
+      cell.addEventListener("contextmenu", e => { e.preventDefault(); openModal(iso); });
+      // long-press fallback for touch
+      let pressTimer;
+      cell.addEventListener("touchstart", () => { pressTimer = setTimeout(() => openModal(iso), 500); }, { passive: true });
+      cell.addEventListener("touchend",   () => clearTimeout(pressTimer));
+      cell.addEventListener("touchmove",  () => clearTimeout(pressTimer));
+
+      grid.appendChild(cell);
+    }
+    monthEl.appendChild(grid);
+    cal.appendChild(monthEl);
+  }
+}
+
+function cycleDay(iso) {
+  const cur = state.days[iso];
+  const next = !cur ? { type: "uk", note: "" }
+            : cur.type === "uk" ? { ...cur, type: "uk-work" }
+            : null; // uk-work → delete (back to "out")
+  if (next) state.days[iso] = next; else delete state.days[iso];
+  saveState();
+  renderAll();
+}
+
+function renderDashboard() {
+  const { presence, workdays } = countDays(state.selectedTaxYear);
+  const ties = computeTies(workdays);
+
+  document.getElementById("presenceDays").textContent = presence;
+  document.getElementById("workDays").textContent = workdays;
+  document.getElementById("tieCount").textContent = ties.count;
+  document.getElementById("presenceBarFill").style.width = Math.min(100, (presence / 183) * 100) + "%";
+  document.getElementById("workBarFill").style.width = Math.min(100, (workdays / 40) * 100) + "%";
+
+  const breakdown = document.getElementById("tiesBreakdown");
+  breakdown.innerHTML = ties.parts.map(p => `<div>${p.on ? "✓" : "·"} ${p.label}</div>`).join("");
+
+  const verdict = computeVerdict(presence, workdays, ties);
+  const vEl = document.getElementById("verdict");
+  vEl.className = "verdict " + verdict.level;
+  vEl.innerHTML = `<div>${verdict.text}</div><div style="font-weight:400; color:var(--muted); font-size:13px; margin-top:6px;">${verdict.detail}</div>`;
+
+  const rows = computeThresholds(presence, workdays, ties);
+  const tEl = document.getElementById("thresholds");
+  tEl.innerHTML = rows.map(r => {
+    const suffix = r.remaining === 0 ? "exceeded" : `${r.remaining} day${r.remaining === 1 ? "" : "s"} left`;
+    return `<div class="t"><span>${r.label}</span><span class="v ${r.lvl}">${r.value} <span style="color:var(--muted); font-weight:500; margin-left:6px;">(${suffix})</span></span></div>`;
+  }).join("");
+}
+
+/* ===== Modal ===== */
+const modal = document.getElementById("dayModal");
+let modalIso = null;
+
+function openModal(iso) {
+  modalIso = iso;
+  document.getElementById("modalDate").textContent = new Date(iso).toDateString();
+  const rec = state.days[iso] || { type: "out", note: "" };
+  document.getElementById("modalNote").value = rec.note || "";
+  for (const chip of modal.querySelectorAll(".chip")) {
+    chip.classList.toggle("active", chip.dataset.type === (rec.type || "out"));
+  }
+  modal.classList.add("show");
+}
+function closeModal() { modal.classList.remove("show"); modalIso = null; }
+
+modal.querySelectorAll(".chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    modal.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+    chip.classList.add("active");
+  });
+});
+document.getElementById("modalSave").addEventListener("click", () => {
+  if (!modalIso) return;
+  const activeChip = modal.querySelector(".chip.active");
+  const type = activeChip ? activeChip.dataset.type : "out";
+  const note = document.getElementById("modalNote").value.trim();
+  if (type === "out" && !note) delete state.days[modalIso];
+  else if (type === "out" && note) state.days[modalIso] = { type: "uk", note }; // notes require a day to attach to; default to presence
+  else state.days[modalIso] = { type, note };
+  saveState(); closeModal(); renderAll();
+});
+document.getElementById("modalDelete").addEventListener("click", () => {
+  if (!modalIso) return;
+  delete state.days[modalIso]; saveState(); closeModal(); renderAll();
+});
+modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && modal.classList.contains("show")) closeModal(); });
+
+/* ===== Orchestrator ===== */
+function renderAll() {
+  wirePriorYearInputs();
+  renderCalendar();
+  renderDashboard();
+}
+renderAll();
+</script>
+
+</body>
+</html>
